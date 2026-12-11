@@ -116,7 +116,253 @@ function registerPortalGrantRoute(strapi) {
       },
       config: { auth: false },
     },
+    {
+      method: 'GET',
+      path: '/portal-internal/reviews',
+      handler: async (ctx) => {
+        const user = await adminUserFromAuth(strapi, ctx);
+        if (!user) {
+          ctx.status = 401;
+          ctx.body = { error: 'Unauthorized' };
+          return;
+        }
+        const allowed = await portalApprover(strapi, user);
+        if (!allowed) {
+          ctx.body = { results: [] };
+          return;
+        }
+        try {
+          const rows = await strapi.db.query('api::content-review.content-review').findMany({
+            where: { kind: 'publish', state: { $in: ['pending', 'approved'] } },
+            orderBy: { updatedAt: 'desc' },
+            limit: 200,
+          });
+          ctx.body = { results: rows || [] };
+        } catch (e) {
+          ctx.status = 502;
+          ctx.body = { error: 'Could not load approval requests.' };
+        }
+      },
+      config: { auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/portal-internal/review-fields',
+      handler: async (ctx) => {
+        const user = await adminUserFromAuth(strapi, ctx);
+        if (!user) {
+          ctx.status = 401;
+          ctx.body = { error: 'Unauthorized' };
+          return;
+        }
+        const body = ctx.request.body || {};
+        const documentId = String(body.documentId || '');
+        const entryId = String(body.entryId || '');
+        const departmentSlug = String(body.departmentSlug || '').trim().toLowerCase();
+        const requestedBy = String(body.requestedBy || '').trim().toLowerCase();
+        const title = String(body.title || '').trim();
+        if (!documentId || !entryId) {
+          ctx.status = 400;
+          ctx.body = { error: 'Missing review.' };
+          return;
+        }
+        const row = await strapi.db.query('api::content-review.content-review').findOne({ where: { documentId } });
+        if (!row || String(row.entryId || '') !== entryId) {
+          ctx.status = 404;
+          ctx.body = { error: 'Review not found.' };
+          return;
+        }
+        const email = String(user.email || '').trim().toLowerCase();
+        const roles = (user.roles || []).map((role) => String(role.name || '').toLowerCase());
+        if (!roles.includes('super admin') && requestedBy && requestedBy !== email) {
+          ctx.status = 403;
+          ctx.body = { error: 'You cannot update this review.' };
+          return;
+        }
+        const updated = await strapi.db.query('api::content-review.content-review').update({
+          where: { id: row.id },
+          data: {
+            title: title || row.title || '',
+            requestedBy: requestedBy || row.requestedBy || email,
+            departmentSlug: departmentSlug || row.departmentSlug || '',
+          },
+        });
+        ctx.body = { data: updated };
+      },
+      config: { auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/portal-internal/entry-fields',
+      handler: async (ctx) => {
+        const user = await adminUserFromAuth(strapi, ctx);
+        if (!user) {
+          ctx.status = 401;
+          ctx.body = { error: 'Unauthorized' };
+          return;
+        }
+        const body = ctx.request.body || {};
+        const uid = String(body.uid || '');
+        const documentId = String(body.documentId || '');
+        const departmentSlug = String(body.departmentSlug || '').trim().toLowerCase();
+        if (!strapi.contentTypes[uid] || !documentId || !/^[a-z0-9-]+$/.test(departmentSlug)) {
+          ctx.status = 400;
+          ctx.body = { error: 'Missing content fields.' };
+          return;
+        }
+        const roles = (user.roles || []).map((role) => String(role.name || '').toLowerCase());
+        const existing = await readPortalDocument(strapi, uid, documentId);
+        const creatorId = existing && existing.createdBy && existing.createdBy.id;
+        if (!roles.includes('super admin') && creatorId && Number(creatorId) !== Number(user.id)) {
+          ctx.status = 403;
+          ctx.body = { error: 'You cannot update this content.' };
+          return;
+        }
+        try {
+          const data = await strapi.documents(uid).update({
+            documentId,
+            locale: existing && existing.locale ? existing.locale : undefined,
+            data: { departmentSlug },
+          });
+          ctx.body = { data };
+        } catch (e) {
+          ctx.status = 502;
+          ctx.body = { error: 'Could not save the owning department.' };
+        }
+      },
+      config: { auth: false },
+    },
+    {
+      method: 'GET',
+      path: '/portal-internal/entry',
+      handler: async (ctx) => {
+        const user = await adminUserFromAuth(strapi, ctx);
+        if (!user) {
+          ctx.status = 401;
+          ctx.body = { error: 'Unauthorized' };
+          return;
+        }
+        const uid = String(ctx.query.uid || '');
+        const documentId = String(ctx.query.documentId || '');
+        const collectionSlug = String(ctx.query.collectionSlug || '');
+        if (!strapi.contentTypes[uid] || !documentId || !/^[a-z0-9-]+$/.test(collectionSlug)) {
+          ctx.status = 404;
+          ctx.body = { error: 'Unknown content.' };
+          return;
+        }
+        const review = await pendingReviewFor(strapi, collectionSlug, documentId);
+        if (!review || !(await canActOnReview(strapi, user, review))) {
+          ctx.status = 403;
+          ctx.body = { error: 'You cannot open this request.' };
+          return;
+        }
+        const data = await readPortalDocument(strapi, uid, documentId);
+        if (!data) {
+          ctx.status = 404;
+          ctx.body = { error: 'This content could not be loaded.' };
+          return;
+        }
+        ctx.body = { data };
+      },
+      config: { auth: false },
+    },
+    {
+      method: 'POST',
+      path: '/portal-internal/publish',
+      handler: async (ctx) => {
+        const user = await adminUserFromAuth(strapi, ctx);
+        if (!user) {
+          ctx.status = 401;
+          ctx.body = { error: 'Unauthorized' };
+          return;
+        }
+        const body = ctx.request.body || {};
+        const uid = String(body.uid || '');
+        const documentId = String(body.documentId || '');
+        const collectionSlug = String(body.collectionSlug || '');
+        if (!strapi.contentTypes[uid] || !documentId || !/^[a-z0-9-]+$/.test(collectionSlug)) {
+          ctx.status = 404;
+          ctx.body = { error: 'Unknown content.' };
+          return;
+        }
+        const review = await pendingReviewFor(strapi, collectionSlug, documentId);
+        if (!review || !(await canActOnReview(strapi, user, review))) {
+          ctx.status = 403;
+          ctx.body = { error: 'You cannot approve this request.' };
+          return;
+        }
+        try {
+          const published = await strapi.documents(uid).publish({ documentId });
+          ctx.body = { data: published || { documentId } };
+        } catch (e) {
+          ctx.status = 502;
+          ctx.body = { error: 'Could not publish this entry.' };
+        }
+      },
+      config: { auth: false },
+    },
   ]);
+}
+
+async function portalApprover(strapi, user) {
+  const roles = (user.roles || []).map((role) => String(role.name || '').toLowerCase());
+  if (roles.includes('super admin')) return true;
+  const email = String(user.email || '').trim().toLowerCase();
+  const grants = await loadActiveGrants(strapi);
+  return grants.some((grant) => {
+    if (String(grant.staffEmail || '').trim().toLowerCase() !== email) return false;
+    return grant.duty === 'hod' || grant.duty === 'section-head' || grant.duty === 'director-general';
+  });
+}
+
+async function loadActiveGrants(strapi) {
+  try {
+    const rows = await strapi.db.query('api::portal-grant.portal-grant').findMany({ limit: 200 });
+    return (rows || []).filter((row) => row.active !== false);
+  } catch {
+    return [];
+  }
+}
+
+async function pendingReviewFor(strapi, collectionSlug, documentId) {
+  const rows = await strapi.db.query('api::content-review.content-review').findMany({
+    where: {
+      collectionSlug,
+      entryId: documentId,
+      kind: 'publish',
+      state: { $in: ['pending', 'approved'] },
+    },
+    limit: 5,
+  });
+  return (rows || [])[0] || null;
+}
+
+async function canActOnReview(strapi, user, review) {
+  const email = String(user.email || '').trim().toLowerCase();
+  const requestedBy = String(review.requestedBy || '').trim().toLowerCase();
+  if (email && requestedBy && email === requestedBy) return false;
+  const roles = (user.roles || []).map((role) => String(role.name || '').toLowerCase());
+  const path = review.approvalPath === 'dg' || review.state === 'approved' ? 'dg' : 'hod';
+  if (roles.includes('super admin') && path === 'dg') return true;
+  const grants = (await loadActiveGrants(strapi)).filter(
+    (grant) => String(grant.staffEmail || '').trim().toLowerCase() === email
+  );
+  const department = String(review.departmentSlug || '').trim().toLowerCase();
+  if (path === 'dg') return grants.some((grant) => grant.duty === 'director-general');
+  return grants.some((grant) => {
+    const parent = String(grant.departmentSlug || '').trim().toLowerCase();
+    const section = String(grant.sectionSlug || grant.departmentSlug || '').trim().toLowerCase();
+    if (grant.duty === 'hod') return Boolean(department) && parent === department;
+    if (grant.duty === 'section-head') return Boolean(department) && (section === department || section === '*');
+    return false;
+  });
+}
+
+async function readPortalDocument(strapi, uid, documentId) {
+  const documents = strapi.documents(uid);
+  const draft = await documents.findOne({ documentId, status: 'draft' }).catch(() => null);
+  if (draft) return draft;
+  return documents.findOne({ documentId, status: 'published' }).catch(() => null);
 }
 
 async function adminUserFromAuth(strapi, ctx) {

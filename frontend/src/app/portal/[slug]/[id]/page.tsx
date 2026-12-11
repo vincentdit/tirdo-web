@@ -146,6 +146,26 @@ export default function PortalEntryPage() {
     hodApprovedBy,
   });
   const publishBlocked = publishActionBlocked(status, canHod, canDg, canPublish);
+  const reviewing = (waitingHod && canHod) || (waitingDg && canDg);
+
+  async function approveReviewed() {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const pub = await fetch(`/api/portal/content/${collection.slug}/${params.id}/publish`, { method: "POST" });
+      const pubJson = await pub.json().catch(() => ({}));
+      if (pubJson.pending && !pub.ok) throw new Error(pubJson.error || "This item is still waiting for approval.");
+      if (!pub.ok) throw new Error(pubJson.error || "Could not approve this content.");
+      setStatus("Published");
+      setPendingPublishBy("");
+      setNotice("Approved and published.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not approve this content.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function onSubmit(e: FormEvent, action: "save" | "publish" | "unpublish") {
     e.preventDefault();
@@ -199,9 +219,16 @@ export default function PortalEntryPage() {
 
   return (
     <PortalShell>
-      <Link href={`/portal/${col.slug}`} className="text-sm text-[#059669] hover:underline">
-        ← {col.label}
-      </Link>
+      <div className="flex flex-wrap gap-4 text-sm">
+        {reviewing && (
+          <Link href="/portal/approvals" className="text-[#059669] hover:underline">
+            ← Requests to approve
+          </Link>
+        )}
+        <Link href={`/portal/${col.slug}`} className="text-[#059669] hover:underline">
+          ← {col.label}
+        </Link>
+      </div>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="font-serif text-2xl font-bold text-[#0A192F]">
           {isNew
@@ -232,6 +259,11 @@ export default function PortalEntryPage() {
           </span>
         )}
       </div>
+      {reviewing && (
+        <p className="mt-4 max-w-3xl rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950">
+          Read this content first. When it is correct, approve it to publish on the website. You cannot approve an item you submitted yourself.
+        </p>
+      )}
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
       {notice && <p className="mt-3 text-sm text-emerald-800">{notice}</p>}
       {!loaded && <p className="mt-6 text-sm text-slate-500">Loading…</p>}
@@ -263,7 +295,8 @@ export default function PortalEntryPage() {
                   rows={8}
                   value={String(values[field.key] ?? "")}
                   onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
-                  required={field.required}
+                  required={field.required && !reviewing}
+                  disabled={reviewing}
                 />
               ) : field.type === "boolean" ? (
                 <span className="mt-1 flex items-center gap-2">
@@ -272,6 +305,7 @@ export default function PortalEntryPage() {
                     className="h-4 w-4"
                     checked={Boolean(values[field.key])}
                     onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.checked }))}
+                    disabled={reviewing}
                   />
                   <span className="text-slate-600">Yes</span>
                 </span>
@@ -280,7 +314,8 @@ export default function PortalEntryPage() {
                   className="mt-1 w-full rounded-md border px-3 py-2"
                   value={String(values[field.key] ?? field.options?.[0] ?? "")}
                   onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
-                  required={field.required}
+                  required={field.required && !reviewing}
+                  disabled={reviewing}
                 >
                   {field.key === "departmentSlug" ? (
                     <>
@@ -310,17 +345,29 @@ export default function PortalEntryPage() {
                       [field.key]: e.target.value,
                     }))
                   }
-                  required={field.required}
+                  required={field.required && !reviewing}
+                  disabled={reviewing}
                 />
               )}
             </label>
             )
           ))}
           <div className="flex flex-wrap gap-2 border-t pt-4">
+            {reviewing ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={approveReviewed}
+                className="rounded-md bg-[#059669] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {saving ? "Working…" : "Approve and publish"}
+              </button>
+            ) : (
             <button type="submit" disabled={saving} className="rounded-md bg-[#0A192F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
               {saving ? "Saving…" : published ? "Save changes" : "Save draft"}
             </button>
-            {col.draftAndPublish && (canPublish || waitingHod || waitingDg) && !published && !removed && (
+            )}
+            {col.draftAndPublish && !reviewing && (canPublish || waitingHod || waitingDg) && !published && !removed && (
               <button
                 type="button"
                 disabled={saving || publishBlocked}

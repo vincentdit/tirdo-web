@@ -7,6 +7,7 @@ import {
   ChevronDown,
   KeyRound,
   LogOut,
+  ClipboardCheck,
   LayoutDashboard,
   ScrollText,
   Images,
@@ -28,6 +29,9 @@ type Me = {
   canManageUsers?: boolean;
   canManageIam?: boolean;
   canManageSite?: boolean;
+  isHod?: boolean;
+  isSectionHead?: boolean;
+  isDg?: boolean;
   departments?: { slug: string; title: string }[];
   collections?: Collection[];
 };
@@ -73,6 +77,11 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           <NavItem href="/portal" active={pathname === "/portal"} icon={<LayoutDashboard className="h-4 w-4" />}>
             Dashboard
           </NavItem>
+          {(me?.isHod || me?.isSectionHead || me?.isDg) && (
+            <NavItem href="/portal/approvals" active={pathname.startsWith("/portal/approvals")} icon={<ClipboardCheck className="h-4 w-4" />}>
+              Requests to approve
+            </NavItem>
+          )}
           {GROUPS.map((group) => {
             const items = collections.filter((c) => c.group === group.id);
             if (!items.length) return null;

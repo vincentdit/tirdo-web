@@ -19,6 +19,7 @@ import {
   requesterIsDeptHead,
   publishPathForRequester,
   publishActionLabel,
+  approverCanSeeReview,
   sanitizeDepartmentUnits,
   parseCollectionList,
   allowedPageSlugsFromGrants,
@@ -219,6 +220,28 @@ describe("portal helpers", () => {
     );
     expect(publishActionLabel("Waiting for HOD", true, false, { departmentSlug: "ict" })).toBe("Approve and publish");
     expect(publishActionLabel("Waiting for HOD", false, false, { departmentSlug: "" })).toBe("Set owning department");
+    expect(
+      approverCanSeeReview({
+        email: "hod.ict@tirdo.or.tz",
+        isHod: true,
+        isSectionHead: false,
+        isDg: false,
+        isSuperAdmin: false,
+        departments: [{ slug: "ict" }],
+        review: { kind: "publish", state: "pending", approvalPath: "hod", departmentSlug: "ict", requestedBy: "officer@tirdo.or.tz" },
+      })
+    ).toBe(true);
+    expect(
+      approverCanSeeReview({
+        email: "officer@tirdo.or.tz",
+        isHod: true,
+        isSectionHead: false,
+        isDg: false,
+        isSuperAdmin: false,
+        departments: [{ slug: "ict" }],
+        review: { kind: "publish", state: "pending", approvalPath: "hod", departmentSlug: "ict", requestedBy: "officer@tirdo.or.tz" },
+      })
+    ).toBe(false);
     expect(publishPathForRequester(false)).toBe("hod");
     expect(publishPathForRequester(true)).toBe("dg");
     expect(

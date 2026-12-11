@@ -14,10 +14,18 @@ export async function GET(_request: NextRequest, { params }: { params: { slug: s
   if (!col) return NextResponse.json({ error: "Unknown collection." }, { status: 404 });
   if (!canUseCollection(access, col.slug)) return forbidden();
 
-  const res = await cmsAdmin(
+  let res = await cmsAdmin(
     `/content-manager/collection-types/${encodeURIComponent(col.uid)}/${encodeURIComponent(params.id)}`,
     token
   );
+  if (!res.ok) {
+    const fallback = new URLSearchParams({
+      uid: col.uid,
+      documentId: params.id,
+      collectionSlug: col.slug,
+    });
+    res = await cmsAdmin(`/portal-internal/entry?${fallback.toString()}`, token);
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     return NextResponse.json({ error: "Could not load this entry." }, { status: res.status });

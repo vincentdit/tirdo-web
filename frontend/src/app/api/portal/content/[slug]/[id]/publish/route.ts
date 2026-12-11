@@ -116,7 +116,7 @@ export async function POST(_request: NextRequest, { params }: { params: { slug: 
         { status: 409 }
       );
     }
-    return publishNow(token, col.uid, params.id, pending.documentId, access.email, access.id, "hod");
+    return publishNow(token, col, params.id, pending.documentId, access.email, access.id, "hod");
   }
 
   if (
@@ -138,23 +138,29 @@ export async function POST(_request: NextRequest, { params }: { params: { slug: 
       { status: 409 }
     );
   }
-  return publishNow(token, col.uid, params.id, pending.documentId, access.email, access.id, "dg");
+  return publishNow(token, col, params.id, pending.documentId, access.email, access.id, "dg");
 }
 
 async function publishNow(
   token: string,
-  uid: string,
+  col: { uid: string; slug: string },
   id: string,
   reviewId: string,
   email: string,
   userId: number,
   stage: "hod" | "dg"
 ) {
-  const res = await cmsAdmin(
-    `/content-manager/collection-types/${encodeURIComponent(uid)}/${encodeURIComponent(id)}/actions/publish`,
+  let res = await cmsAdmin(
+    `/content-manager/collection-types/${encodeURIComponent(col.uid)}/${encodeURIComponent(id)}/actions/publish`,
     token,
     { method: "POST" }
   );
+  if (!res.ok) {
+    res = await cmsAdmin("/portal-internal/publish", token, {
+      method: "POST",
+      body: JSON.stringify({ uid: col.uid, documentId: id, collectionSlug: col.slug }),
+    });
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     return NextResponse.json({ error: "Could not publish this entry." }, { status: res.status });

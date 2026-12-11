@@ -12,6 +12,9 @@ type Access = {
   canManageMedia?: boolean;
   canManageUsers?: boolean;
   canManageSite?: boolean;
+  isHod?: boolean;
+  isSectionHead?: boolean;
+  isDg?: boolean;
   departments?: { slug: string; title: string }[];
   grantReady?: boolean;
 };
@@ -19,6 +22,7 @@ type Access = {
 export default function PortalDashboardPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [access, setAccess] = useState<Access | null>(null);
+  const [waiting, setWaiting] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -35,6 +39,10 @@ export default function PortalDashboardPage() {
         setAccess(j?.access ?? null);
       })
       .catch(() => setError("Could not load dashboard data."));
+    fetch("/api/portal/approvals")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setWaiting(Number(j?.count) || 0))
+      .catch(() => setWaiting(0));
   }, []);
 
   return (
@@ -53,6 +61,16 @@ export default function PortalDashboardPage() {
         <div className="mt-6 rounded-lg border bg-white p-6 text-sm text-slate-600">
           No content types are assigned to your account yet. Ask a user administrator to grant department work in Users &amp; access.
         </div>
+      )}
+      {(access?.isHod || access?.isSectionHead || access?.isDg) && (
+        <Link href="/portal/approvals" className="mt-6 block max-w-xl rounded-lg border border-orange-200 bg-orange-50 p-4">
+          <div className="text-sm font-semibold text-[#0A192F]">Requests to approve</div>
+          <p className="mt-1 text-sm text-slate-700">
+            {waiting === 0
+              ? "No items are waiting. Open this page to review content before you publish it."
+              : `${waiting} item${waiting === 1 ? "" : "s"} waiting. Open each one, read it, then approve to publish.`}
+          </p>
+        </Link>
       )}
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {!rows &&

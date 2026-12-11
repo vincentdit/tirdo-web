@@ -38,6 +38,9 @@ export async function GET() {
       canExportAudit: access.canExportAudit,
       pageSlugs: access.pageSlugs,
       departments: access.departments,
+      isHod: access.isHod,
+      isSectionHead: access.isSectionHead,
+      isDg: access.isDg,
       grantReady: access.grantReady,
     },
   });

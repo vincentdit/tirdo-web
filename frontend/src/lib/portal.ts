@@ -133,6 +133,45 @@ export function reviewPublishPath(review?: { approvalPath?: PublishPath; state?:
   return "hod";
 }
 
+export function approverCanSeeReview(opts: {
+  email: string;
+  isHod: boolean;
+  isSectionHead: boolean;
+  isDg: boolean;
+  isSuperAdmin: boolean;
+  departments: { slug: string }[];
+  sectionSlugs?: string[];
+  review: {
+    kind?: string;
+    state?: string;
+    approvalPath?: PublishPath;
+    departmentSlug?: string;
+    requestedBy?: string;
+    hodApprovedBy?: string;
+  };
+}) {
+  if (opts.review.kind !== "publish") return false;
+  if (opts.review.state !== "pending" && opts.review.state !== "approved") return false;
+  if (reviewPublishPath(opts.review) === "dg") {
+    return canApproveDg({
+      email: opts.email,
+      isDg: opts.isDg,
+      isSuperAdmin: opts.isSuperAdmin,
+      requestedBy: opts.review.requestedBy,
+      hodApprovedBy: opts.review.hodApprovedBy,
+    });
+  }
+  return canApproveHod({
+    email: opts.email,
+    isHod: opts.isHod,
+    isSectionHead: opts.isSectionHead,
+    departments: opts.departments,
+    departmentSlug: opts.review.departmentSlug,
+    requestedBy: opts.review.requestedBy,
+    sectionSlugs: opts.sectionSlugs,
+  });
+}
+
 export type PortalFieldType = "text" | "textarea" | "number" | "boolean" | "email" | "select" | "media" | "file" | "date" | "url" | "units";
 
 export type DepartmentUnit = {

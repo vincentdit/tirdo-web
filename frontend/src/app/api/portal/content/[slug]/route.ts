@@ -150,5 +150,13 @@ export async function POST(request: NextRequest, { params }: { params: { slug: s
   if (!res.ok) {
     return NextResponse.json({ error: "Could not create this entry." }, { status: res.status });
   }
-  return NextResponse.json({ documentId: json.documentId || json.data?.documentId || json.id, data: json });
+  const documentId = String(json.documentId || json.data?.documentId || json.id || "");
+  const departmentSlug = String(payload.departmentSlug || "").trim();
+  if (documentId && departmentSlug) {
+    await cmsAdmin("/portal-internal/entry-fields", token, {
+      method: "POST",
+      body: JSON.stringify({ uid: col.uid, documentId, departmentSlug }),
+    });
+  }
+  return NextResponse.json({ documentId, data: json });
 }
