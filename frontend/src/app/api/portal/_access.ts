@@ -147,7 +147,8 @@ export async function loadAccess(token: string): Promise<PortalAccess | null> {
   }
 
   if (isPr && allowed.size === 0) PR_COLLECTION_SLUGS.forEach((slug) => allowed.add(slug));
-  if ((isHod || isSectionHead || isDg) && allowed.size === 0) {
+  const isCmsEditor = me.roles.some((role) => role.trim().toLowerCase() === "editor");
+  if ((isHod || isSectionHead || isDg || isCmsEditor) && allowed.size === 0) {
     PORTAL_COLLECTIONS.filter((c) => c.draftAndPublish).forEach((c) => allowed.add(c.slug));
   }
   if (isDg) {

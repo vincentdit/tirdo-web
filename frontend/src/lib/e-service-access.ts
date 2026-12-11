@@ -46,6 +46,11 @@ export function canOpenContentManagement(roles: string[]) {
   return hasIamAdminRole(roles) || roles.includes("content-editor");
 }
 
+/** Keycloak editors, or a person who is already an active Content Management user. */
+export function canOpenContentManagementAccount(roles: string[], cmsAccount: boolean) {
+  return cmsAccount || canOpenContentManagement(roles);
+}
+
 /** Open Content Manager using the existing Keycloak website session. */
 export const CONTENT_MANAGEMENT_LAUNCH = "/api/portal/from-sso";
 

@@ -10,6 +10,7 @@ export type AuthState = {
   name?: string;
   email?: string;
   roles: string[];
+  contentManagement: boolean;
   login: () => void;
   register: () => void;
   logout: () => void;
@@ -21,6 +22,7 @@ const defaultState: AuthState = {
   ready: false,
   authenticated: false,
   roles: [],
+  contentManagement: false,
   login: noop,
   register: noop,
   logout: noop,
@@ -39,6 +41,7 @@ function fromSession(authenticated: boolean): AuthState {
     name: session.name,
     email: session.email,
     roles,
+    contentManagement: session.contentManagement === true,
     login: startLogin,
     register: startRegister,
     logout: startLogout,

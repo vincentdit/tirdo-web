@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAccessEService,
   canOpenContentManagement,
+  canOpenContentManagementAccount,
   CONTENT_MANAGEMENT_LAUNCH,
   launchTarget,
   oidcRolesFromPayload,
@@ -32,6 +33,8 @@ describe("e-service Keycloak access policy", () => {
     expect(canAccessEService("eoffice", ["staff"])).toBe(true);
     expect(canOpenContentManagement(["staff"])).toBe(false);
     expect(canOpenContentManagement(["content-editor"])).toBe(true);
+    expect(canOpenContentManagementAccount(["staff"], true)).toBe(true);
+    expect(canOpenContentManagementAccount(["staff"], false)).toBe(false);
     expect(CONTENT_MANAGEMENT_LAUNCH).toBe("/api/portal/from-sso");
     expect(canAccessEService("lims", ["tirdo-admin"])).toBe(true);
   });

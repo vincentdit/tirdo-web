@@ -6,6 +6,7 @@ export type AuthSession = {
   name?: string;
   email?: string;
   roles: string[];
+  contentManagement?: boolean;
 };
 
 let cachedSession: AuthSession | null = null;
@@ -20,6 +21,7 @@ export async function initKeycloak(): Promise<boolean> {
       name: json.name,
       email: json.email,
       roles: Array.isArray(json.roles) ? json.roles : [],
+      contentManagement: json.contentManagement === true,
     };
     return cachedSession.authenticated;
   } catch {
