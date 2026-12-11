@@ -24,7 +24,7 @@ function StaffDashboard() {
   const auth = useAuth();
   const cmsUrl = "/portal";
   const matomoUrl = process.env.NEXT_PUBLIC_MATOMO_URL || "http://localhost:8095/";
-  const isEditor = auth.hasRole("content-editor") || auth.hasRole("tirdo-admin");
+  const isEditor = auth.contentManagement || auth.hasRole("content-editor") || auth.hasRole("tirdo-admin");
   const isAdmin = auth.hasRole("tirdo-admin");
 
   const tiles = [

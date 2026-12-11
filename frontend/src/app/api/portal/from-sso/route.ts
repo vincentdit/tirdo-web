@@ -2,7 +2,8 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { ingestAuditEvent } from "@/lib/audit-ingest";
 import { clientIp } from "@/lib/audit";
-import { canOpenContentManagement } from "@/lib/e-service-access";
+import { cmsAccountCanManageContent } from "@/lib/cms-sso-access";
+import { canOpenContentManagementAccount } from "@/lib/e-service-access";
 import { parseJwtPayload } from "@/lib/oidc";
 import { oidcPayloadActive } from "@/lib/oidc-session-revoke";
 import { readOidcAccessToken, readOidcBrowserSession } from "@/lib/oidc-session-cookie";
@@ -50,7 +51,8 @@ export async function GET(request: NextRequest) {
   }
 
   const roles = session.roles;
-  if (!canOpenContentManagement(roles)) {
+  const cmsAccount = await cmsAccountCanManageContent(token);
+  if (!canOpenContentManagementAccount(roles, cmsAccount)) {
     return NextResponse.redirect(sitePath("/e-services"));
   }
 

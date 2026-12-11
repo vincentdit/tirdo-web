@@ -82,6 +82,21 @@ function registerCmsOidcSessionRoute(strapi) {
       handler: async (ctx) => issueCmsSessionFromKeycloak(strapi, ctx),
       config: { auth: false },
     },
+    {
+      method: "GET",
+      path: "/portal-internal/cms-access",
+      handler: async (ctx) => {
+        const header = String(ctx.request.header.authorization || "");
+        const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+        const user = token ? await findCmsUserForKeycloakToken(strapi, token) : null;
+        const roles = ((user && user.roles) || []).map((role) => role.name).filter(Boolean);
+        ctx.body = {
+          contentManagement: Boolean(user && user.isActive !== false),
+          roles,
+        };
+      },
+      config: { auth: false },
+    },
   ]);
 }
 
@@ -118,16 +133,7 @@ async function issueCmsSessionFromKeycloak(strapi, ctx) {
   const claims = claimsFromAccessToken(token);
   const email = String(info.email || claims.email || "").trim().toLowerCase();
   const username = String(info.preferred_username || claims.preferred_username || "").trim();
-  let user =
-    (email
-      ? await strapi.db.query("admin::user").findOne({ where: { email }, populate: ["roles"] })
-      : null) ||
-    (username
-      ? await strapi.db.query("admin::user").findOne({ where: { username }, populate: ["roles"] })
-      : null) ||
-    (email
-      ? await strapi.db.query("admin::user").findOne({ where: { username: email }, populate: ["roles"] })
-      : null);
+  let user = await findCmsUserForKeycloakToken(strapi, token, info);
 
   if (!user) {
     user = await createCmsUserFromKeycloak(strapi, { ...info, email, preferred_username: username }, token);
@@ -166,6 +172,38 @@ async function issueCmsSessionFromKeycloak(strapi, ctx) {
       },
     },
   };
+}
+
+async function findCmsUserForKeycloakToken(strapi, token, knownInfo) {
+  let info = knownInfo;
+  if (!info) {
+    const kc = String(process.env.KEYCLOAK_INTERNAL_URL || "http://keycloak:8080/auth").replace(/\/+$/, "");
+    const realm = String(process.env.KEYCLOAK_REALM || "tirdo").trim() || "tirdo";
+    try {
+      const res = await fetch(`${kc}/realms/${realm}/protocol/openid-connect/userinfo`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      info = await res.json().catch(() => ({}));
+      if (!res.ok) return null;
+    } catch {
+      return null;
+    }
+  }
+  const claims = claimsFromAccessToken(token);
+  const email = String((info && info.email) || claims.email || "").trim().toLowerCase();
+  const username = String((info && info.preferred_username) || claims.preferred_username || "").trim();
+  return (
+    (email
+      ? await strapi.db.query("admin::user").findOne({ where: { email: { $eqi: email } }, populate: ["roles"] })
+      : null) ||
+    (username
+      ? await strapi.db.query("admin::user").findOne({ where: { username }, populate: ["roles"] })
+      : null) ||
+    (email
+      ? await strapi.db.query("admin::user").findOne({ where: { username: email }, populate: ["roles"] })
+      : null)
+  );
 }
 
 function claimsFromAccessToken(token) {
