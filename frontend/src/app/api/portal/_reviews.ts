@@ -23,6 +23,26 @@ function asReview(row: Record<string, unknown>): ContentReview {
   };
 }
 
+export async function listPendingPublishReviews(token: string): Promise<ContentReview[]> {
+  const internal = await cmsAdmin("/portal-internal/reviews", token);
+  const internalJson = (await internal.json().catch(() => ({}))) as {
+    results?: Record<string, unknown>[];
+  };
+  if (internal.ok && Array.isArray(internalJson.results)) {
+    return internalJson.results.map(asReview);
+  }
+  const qs = new URLSearchParams({
+    page: "1",
+    pageSize: "200",
+    sort: "updatedAt:desc",
+  });
+  const res = await cmsAdmin(`${PATH}?${qs.toString()}`, token);
+  const json = (await res.json().catch(() => ({}))) as { results?: Record<string, unknown>[]; data?: Record<string, unknown>[] };
+  if (!res.ok) return [];
+  const rows = Array.isArray(json.results) ? json.results : Array.isArray(json.data) ? json.data : [];
+  return rows.map(asReview);
+}
+
 export async function listContentReviews(
   token: string,
   collectionSlug: string
@@ -35,9 +55,12 @@ export async function listContentReviews(
   });
   const res = await cmsAdmin(`${PATH}?${qs.toString()}`, token);
   const json = (await res.json().catch(() => ({}))) as { results?: Record<string, unknown>[]; data?: Record<string, unknown>[] };
-  if (!res.ok) return [];
-  const rows = Array.isArray(json.results) ? json.results : Array.isArray(json.data) ? json.data : [];
-  return rows.map(asReview);
+  if (res.ok) {
+    const rows = Array.isArray(json.results) ? json.results : Array.isArray(json.data) ? json.data : [];
+    return rows.map(asReview);
+  }
+  const pending = await listPendingPublishReviews(token);
+  return pending.filter((row) => row.collectionSlug === collectionSlug);
 }
 
 export function activeReviewFor(reviews: ContentReview[], entryId: string): ContentReview | undefined {
@@ -73,7 +96,39 @@ export async function createContentReview(
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) return null;
-  return asReview((json.data || json) as Record<string, unknown>);
+  const created = asReview((json.data || json) as Record<string, unknown>);
+  if (!created.documentId) return created;
+  const saved = {
+    collectionSlug: data.collectionSlug,
+    entryId: data.entryId,
+    title: data.title || "",
+    kind: data.kind,
+    state: data.state,
+    requestedBy: data.requestedBy || null,
+    requestedById: data.requestedById || null,
+    reviewedBy: data.reviewedBy || null,
+    departmentSlug: data.departmentSlug || null,
+    hodApprovedBy: data.hodApprovedBy || null,
+    hodApprovedById: data.hodApprovedById || null,
+    approvalPath: data.approvalPath === "dg" ? "dg" : "hod",
+  };
+  await cmsAdmin("/portal-internal/review-fields", token, {
+    method: "POST",
+    body: JSON.stringify({
+      documentId: created.documentId,
+      entryId: data.entryId,
+      title: data.title || "",
+      requestedBy: data.requestedBy || "",
+      departmentSlug: data.departmentSlug || "",
+    }),
+  });
+  return {
+    ...created,
+    title: data.title || created.title,
+    requestedBy: data.requestedBy || created.requestedBy,
+    departmentSlug: data.departmentSlug || created.departmentSlug,
+    approvalPath: data.approvalPath === "dg" ? "dg" : "hod",
+  };
 }
 
 export async function updateContentReview(

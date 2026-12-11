@@ -131,7 +131,7 @@ function EditAccessForm() {
       const approver = duty === "hod" || duty === "section-head" || duty === "director-general";
       setNotice(
         approver
-          ? "Access saved. This person can approve items submitted by someone else in their department. They should sign out and sign in once. They cannot approve an item they submitted themselves."
+          ? "Access saved. After they sign out and sign in, open Requests to approve, read the content, then approve it to publish. They cannot approve an item they submitted themselves."
           : "Access saved. The same person is updated, not duplicated."
       );
       const j = await fetchPortalUsers();
