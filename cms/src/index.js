@@ -179,10 +179,22 @@ function registerPortalGrantRoute(strapi) {
           ctx.body = { error: 'You cannot update this review.' };
           return;
         }
+        let resolvedTitle = title;
+        if (!resolvedTitle || resolvedTitle.toLowerCase() === 'untitled') {
+          const contentUid = Object.keys(strapi.contentTypes).find((key) => {
+            const ct = strapi.contentTypes[key];
+            return ct && (ct.collectionName === row.collectionSlug || (ct.info && ct.info.pluralName === row.collectionSlug));
+          });
+          if (contentUid) {
+            const entry = await readPortalDocument(strapi, contentUid, entryId);
+            const entryTitle = entry && (entry.title || entry.name || entry.subject);
+            if (entryTitle) resolvedTitle = String(entryTitle).trim();
+          }
+        }
         const updated = await strapi.db.query('api::content-review.content-review').update({
           where: { id: row.id },
           data: {
-            title: title || row.title || '',
+            title: resolvedTitle || row.title || '',
             requestedBy: requestedBy || row.requestedBy || email,
             departmentSlug: departmentSlug || row.departmentSlug || '',
           },
@@ -224,6 +236,7 @@ function registerPortalGrantRoute(strapi) {
             locale: existing && existing.locale ? existing.locale : undefined,
             data: { departmentSlug },
           });
+          await ensureDraftSlug(strapi, uid, documentId);
           ctx.body = { data };
         } catch (e) {
           ctx.status = 502;
@@ -292,9 +305,20 @@ function registerPortalGrantRoute(strapi) {
           return;
         }
         try {
-          const published = await strapi.documents(uid).publish({ documentId });
+          const draft = await ensureDraftSlug(strapi, uid, documentId);
+          const published = await strapi.documents(uid).publish({
+            documentId,
+            locale: draft && draft.locale ? draft.locale : undefined,
+          });
+          const entries = published && published.entries;
+          if (Array.isArray(entries) && entries.length === 0) {
+            ctx.status = 502;
+            ctx.body = { error: 'Could not publish this entry.' };
+            return;
+          }
           ctx.body = { data: published || { documentId } };
         } catch (e) {
+          strapi.log.error('[portal] publish failed: ' + (e && e.message ? e.message : e));
           ctx.status = 502;
           ctx.body = { error: 'Could not publish this entry.' };
         }
@@ -356,6 +380,40 @@ async function canActOnReview(strapi, user, review) {
     if (grant.duty === 'section-head') return Boolean(department) && (section === department || section === '*');
     return false;
   });
+}
+
+function portalSlug(value) {
+  const slug = String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 70);
+  return slug || 'item';
+}
+
+async function ensureDraftSlug(strapi, uid, documentId) {
+  const contentType = strapi.contentTypes[uid];
+  const uidField = Object.entries((contentType && contentType.attributes) || {}).find(([, attr]) => attr && attr.type === 'uid');
+  if (!uidField) return readPortalDocument(strapi, uid, documentId);
+  const [fieldName, attr] = uidField;
+  const existing = await readPortalDocument(strapi, uid, documentId);
+  if (!existing || existing[fieldName]) return existing;
+  const base = portalSlug(existing[attr.targetField] || existing.title || documentId);
+  const candidates = [base, base + '-' + String(documentId).slice(0, 6)];
+  for (const slug of candidates) {
+    try {
+      await strapi.documents(uid).update({
+        documentId,
+        locale: existing.locale || undefined,
+        data: { [fieldName]: slug },
+      });
+      return { ...existing, [fieldName]: slug };
+    } catch (e) {
+      strapi.log.warn('[portal] could not set slug ' + slug + ': ' + (e && e.message ? e.message : e));
+    }
+  }
+  return existing;
 }
 
 async function readPortalDocument(strapi, uid, documentId) {
