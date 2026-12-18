@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { keycloakRoleForCmsRole } from "@/lib/portal";
+import { syncPortalKeycloakUser } from "@/lib/portal-keycloak";
 import { loadAccess } from "../../_access";
 import { cmsAdmin, portalToken, unauthorized } from "../../_cms";
 
@@ -37,6 +39,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The current password is not correct." }, { status: 400 });
     }
     return NextResponse.json({ error: "Could not change your password." }, { status: res.status });
+  }
+  try {
+    await syncPortalKeycloakUser({
+      email: access.email,
+      firstname: access.firstname,
+      lastname: access.lastname,
+      password,
+      role: keycloakRoleForCmsRole(access.roles),
+      updateExistingPassword: true,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Your Content Manager password changed, but your TIRDO sign-in password could not be synchronized. Contact an administrator." },
+      { status: 502 }
+    );
   }
   return NextResponse.json({ ok: true });
 }

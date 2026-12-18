@@ -41,6 +41,9 @@ The documentation set for the TIRDO public website & digital services portal.
 
 ## Engineering
 
+- [SRS.md](SRS.md) — software requirements specification (e-GA SRS sample, eGA/EXT/SAM/011).
+- [SDD.md](SDD.md) — system design document (e-GA SDD sample, eGA/EXT/SAM/010). Word file: [TIRDO-ICT-SDD-001.docx](TIRDO-ICT-SDD-001.docx).
+- [SCD.md](SCD.md) — source code documentation (eGA/EXT/APA/005 section 2.2.2.4). Word file: [TIRDO-ICT-SCD-001.docx](TIRDO-ICT-SCD-001.docx).
 - [TESTING.md](TESTING.md) — unit, e2e and accessibility tests; how to run them.
 - [PERFORMANCE.md](PERFORMANCE.md) — performance measures and the Lighthouse CI harness.
 - [RTM.md](RTM.md) — requirements-traceability matrix (spec → implementation →

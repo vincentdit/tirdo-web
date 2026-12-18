@@ -5,6 +5,7 @@ import {
   isAdminEmail,
   isPortalLoginId,
   isSuperAdminRole,
+  keycloakRoleForCmsRole,
   isAdminRole,
   isFullPortalRole,
   pageEditTarget,
@@ -53,6 +54,12 @@ describe("portal helpers", () => {
     expect(isPortalLoginId("mabele")).toBe(true);
     expect(isPortalLoginId("mabele@tirdo.go.tz")).toBe(true);
     expect(isPortalLoginId("x")).toBe(false);
+  });
+
+  it("maps CMS roles to the matching Keycloak portal role", () => {
+    expect(keycloakRoleForCmsRole("Super Admin")).toBe("tirdo-admin");
+    expect(keycloakRoleForCmsRole("Editor")).toBe("content-editor");
+    expect(keycloakRoleForCmsRole(["Editor", "Super Admin"])).toBe("tirdo-admin");
   });
 
   it("does not leak backend error text for bad credentials", () => {

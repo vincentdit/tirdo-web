@@ -603,6 +603,10 @@ export function isSuperAdminRole(roles: string[]): boolean {
   return roles.some((r) => r.toLowerCase() === "super admin");
 }
 
+export function keycloakRoleForCmsRole(role: string | string[]): "tirdo-admin" | "content-editor" {
+  return isSuperAdminRole(Array.isArray(role) ? role : [role]) ? "tirdo-admin" : "content-editor";
+}
+
 export function isAdminRole(roles: string[]): boolean {
   return roles.some((r) => {
     const n = r.trim().toLowerCase();

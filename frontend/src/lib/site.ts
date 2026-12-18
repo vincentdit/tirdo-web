@@ -22,6 +22,12 @@ export const site = {
 
 // Official TIRDO imagery used across the site (served from tirdo.or.tz).
 // Served locally from frontend/public/media (see scripts/fetch-tirdo-assets.ps1).
+/** National Development Vision 2050 — same asset & link pattern as ikulu.go.tz / eGA portals */
+export const dira2050 = {
+  image: "/media/brand/dira.png",
+  href: "https://www.planning.go.tz/uploads/documents/sw-1752762713-DIRA%20YA%20TAIFA%20YA%20MAENDELEO%202050.pdf",
+};
+
 export const assets = {
   emblem: "/media/brand/tz-emblem.png",
   logo: "/media/brand/logo.jpg",

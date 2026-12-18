@@ -97,6 +97,12 @@ const config: Config = {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-10px)" },
         },
+        "dira-float": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "25%": { transform: "translateY(-8px)" },
+          "50%": { transform: "translateY(0)" },
+          "75%": { transform: "translateY(-5px)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -106,6 +112,7 @@ const config: Config = {
         "pin-ping": "pin-ping 1.6s ease-out infinite",
         "notice-pop": "notice-pop 0.7s cubic-bezier(0.22, 1.4, 0.36, 1) both",
         "notice-float": "notice-float 2.4s ease-in-out 0.7s infinite",
+        "dira-float": "dira-float 4.5s ease-in-out infinite",
       },
     },
   },

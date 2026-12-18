@@ -114,7 +114,7 @@ function EditUserForm() {
       <form className="mt-6 max-w-xl rounded-lg border bg-white p-5" onSubmit={saveUser}>
         <h2 className="font-semibold text-[#0A192F]">Edit CMS user</h2>
         <p className="mt-1 text-xs text-slate-500">
-          Change name, role or password. What they see in Content management is set on Edit access.
+          Change name, role or password. A password change also updates the TIRDO sign-in account. What they see in Content management is set on Edit access.
         </p>
         <div className="mt-3 space-y-3">
           <StaffSearchSelect users={users} value={staffEmail} onChange={fillUser} />
